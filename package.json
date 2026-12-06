@@ -1,5 +1,5 @@
 {
-  "name": "scroll-video-website",
+  "name": "scroll-video-animation-website",
   "private": true,
   "version": "0.1.0",
   "scripts": {
@@ -36,6 +36,6 @@
     "node": ">=20"
   },
   "apiway": {
-    "template": "scroll-video-website"
+    "template": "scroll-video-animation-website"
   }
 }
