@@ -29,6 +29,14 @@ export class ApiwayError extends Error {
 
 export type EmailCampaignStats = { id: string; subject: string; list: string; status: string; scheduledAt: string | null; sentAt: string | null; recipients: number; delivered: number; opened: number; clicked: number; bounced: number; unsubscribed: number; complaints: number; error: string | null };
 
+export type EmailWindow = { sent: number; delivered: number; bounced: number; hardBounced: number; complained: number; unsubscribed: number };
+export type EmailStats = {
+  last7: EmailWindow;
+  last30: EmailWindow;
+  state: { domain: string | null; paused: boolean; pausedReason: string | null; tenant: "active" | "paused" | null; freeQuotaLeft: number | null; sentToday: number; dailyLimit: number };
+  warning: string | null;
+};
+
 export type ApiwayScope = "mail.threads" | "tasks" | "notify" | "connectors.read" | "apps.connect" | "accounts.read" | "email.send" | "email.subscribe" | "email.campaign" | "ads.leads" | "sms.send" | "ai.text" | "ai.image" | "ai.photoshoot" | "ai.reel" | "ai.video" | "ai.carousel" | "ai.restyle" | "files" | "billing.test" | "instagram.dm" | "brand" | "leads" | "trialreels" | "channel" | "maps" | "blender";
 
 export type MailThread = {
@@ -112,7 +120,7 @@ function config(): { url: string; token: string } | null {
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const c = config();
-  if (!c) throw new ApiwayError("Apiway is not connected here — it works in the preview and the published app.", "not_connected", 0);
+  if (!c) throw new ApiwayError("Apiway is not connected here — this part works when the app runs on Apiway: npx -y apiway deploy (free to start).", "not_connected", 0);
   let res: Response;
   try {
     res = await fetch(`${c.url}/api/app-sdk/v1/${path}`, {
@@ -216,7 +224,12 @@ export const apiway = {
   },
 
   email: {
-    /** One email to one person (a confirmation, a notice) from the owner's sending domain. Not for newsletters. */
+    /**
+     * One email to one person (a confirmation, a notice) from the owner's sending domain. Not for newsletters.
+     * Every letter carries an unsubscribe link (your `{{unsubscribe_url}}`, or one small line Apiway adds). Refused
+     * with a plain `message`: `invalid_address` (a made-up address), `suppressed`, `daily_limit` / `daily_cap`
+     * (per app / per account a day), `sending_paused` (the owner's sending is paused over bounces or complaints).
+     */
     async send(input: { to: string; subject: string; html?: string; text?: string; replyTo?: string; fromName?: string }): Promise<{ messageId: string }> {
       return call("POST", "email/send", input);
     },
@@ -233,7 +246,9 @@ export const apiway = {
      * Apiway's email marketing from the owner's sending address: unsubscribe, bounces and the mailing address
      * are Apiway's. `html` must contain {{unsubscribe_url}}; merge tags like {{first_name|there}} work.
      * `sendAt` (ISO) schedules it; without it the letter starts within a minute. Needs the owner's yes once
-     * (`ask("email.campaign", …)`). Also shows in the owner's Email Marketing → Campaigns.
+     * (`ask("email.campaign", …)`). Also shows in the owner's Email Marketing → Campaigns. While the owner's sending
+     * is paused over bounces or complaints the newsletter waits and goes out by itself after the pause (`notice`
+     * on the answer says why); the campaign itself is returned as usual.
      */
     async campaign(input: { subject: string; html: string; preheader?: string; fromName?: string; list?: string; sendAt?: string }): Promise<{ id: string; status: string; scheduledAt: string }> {
       return (await call<{ campaign: { id: string; status: string; scheduledAt: string } }>("POST", "email/campaigns", input)).campaign;
@@ -241,6 +256,14 @@ export const apiway = {
     /** This app's lists (subscribed counts) and the newsletters sent to them, newest first, with their numbers. */
     async campaigns(): Promise<{ lists: { name: string; subscribed: number }[]; campaigns: EmailCampaignStats[] }> {
       return call("GET", "email/campaigns");
+    },
+    /**
+     * This app's email for the last 7 and 30 days (single letters and newsletters): sent, delivered, bounced,
+     * complaints, unsubscribed; the sending state (domain, paused or not, Free quota left, today's count against the
+     * account's daily limit); `warning` when complaints pass 0.1 % or bounces 2 % (Amazon's lines). Read-only.
+     */
+    async stats(): Promise<EmailStats> {
+      return call("GET", "email/stats");
     },
   },
 

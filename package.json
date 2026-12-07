@@ -30,7 +30,7 @@
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3"
   },
-  "description": "Open-source scroll video animation website: a product video that plays as visitors scroll, like a launch page. One command to run, one to publish.",
+  "description": "Open-source scroll video animation website with an open-source scroll player: a product video that plays as visitors scroll, like a launch page. One command to run, one to publish.",
   "license": "MIT",
   "engines": {
     "node": ">=20"
